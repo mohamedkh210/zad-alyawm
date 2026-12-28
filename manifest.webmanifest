@@ -1,0 +1,20 @@
+{
+  "name": "زاد اليوم — معلومة كل يوم",
+  "short_name": "زاد اليوم",
+  "description": "تطبيقك اليومي للمعرفة في مجالك، الفقه، الدين، التربية، التجارة، والحياة مع التكرار المتباعد",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f4ef",
+  "theme_color": "#165c4b",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23165c4b'/%3E%3Cpath d='M136 144c0-18 14-32 32-32h72c26 0 48 16 56 38 8-22 30-38 56-38h24c18 0 32 14 32 32v208c0 18-14 32-32 32h-24c-26 0-48 12-56 32-8-20-30-32-56-32h-72c-18 0-32-14-32-32V144z' fill='%23f6f4ef'/%3E%3Ccircle cx='256' cy='96' r='22' fill='%23d99b26'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
