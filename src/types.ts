@@ -43,6 +43,7 @@ export interface AppState {
 
 export type VideoFormat = 'reel' | 'square' | 'wide';
 export type VideoThemeId = 'emerald' | 'midnight' | 'parchment' | 'cobalt';
+export type MotionPreset = 'kinetic' | 'karaoke' | 'cinematic' | 'wave';
 
 export interface KnowledgeVideoProps {
   categoryName: string;
@@ -53,7 +54,9 @@ export interface KnowledgeVideoProps {
   takeaway: string;
   source: string;
   themeId: VideoThemeId;
+  motionPreset: MotionPreset;
   showTakeaway: boolean;
   showSource: boolean;
   format: VideoFormat;
+  voiceActive: boolean;
 }
