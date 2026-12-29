@@ -1,14 +1,24 @@
 import React from 'react';
+import { loadFont } from '@remotion/google-fonts/Cairo';
+import { Highlight, Underline } from '@remotion/rough-notation';
+import { TransitionSeries, linearTiming, springTiming } from '@remotion/transitions';
+import { fade } from '@remotion/transitions/fade';
+import { slide } from '@remotion/transitions/slide';
 import {
   AbsoluteFill,
   Easing,
-  Sequence,
+  Interactive,
   interpolate,
   spring,
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
 import type { KnowledgeVideoProps, MotionPreset, VideoThemeId } from '../types';
+
+const { fontFamily } = loadFont('normal', {
+  weights: ['500', '700', '800', '900'],
+  subsets: ['arabic', 'latin'],
+});
 
 const THEMES: Record<
   VideoThemeId,
@@ -19,49 +29,54 @@ const THEMES: Record<
     text: string;
     muted: string;
     accent: string;
+    accentSoft: string;
     accentText: string;
     takeawayBg: string;
   }
 > = {
   emerald: {
-    bg: 'linear-gradient(155deg, #092e25 0%, #165c4b 52%, #0c231e 100%)',
+    bg: 'linear-gradient(155deg, #07261e 0%, #145746 52%, #0a1f1a 100%)',
     cardBg: 'rgba(255, 255, 255, 0.08)',
-    cardBorder: 'rgba(255, 255, 255, 0.17)',
+    cardBorder: 'rgba(255, 255, 255, 0.18)',
     text: '#f8faf9',
-    muted: 'rgba(240, 247, 244, 0.78)',
-    accent: '#e8b954',
-    accentText: '#0c231e',
-    takeawayBg: 'rgba(232, 185, 84, 0.16)',
+    muted: 'rgba(240, 247, 244, 0.8)',
+    accent: '#ebb94d',
+    accentSoft: 'rgba(235, 185, 77, 0.28)',
+    accentText: '#0a1f1a',
+    takeawayBg: 'rgba(235, 185, 77, 0.15)',
   },
   midnight: {
-    bg: 'linear-gradient(155deg, #0b1017 0%, #1a2332 56%, #0d121a 100%)',
+    bg: 'linear-gradient(155deg, #090d14 0%, #182233 56%, #0c1119 100%)',
     cardBg: 'rgba(255, 255, 255, 0.06)',
-    cardBorder: 'rgba(229, 173, 73, 0.3)',
+    cardBorder: 'rgba(229, 173, 73, 0.32)',
     text: '#f5f5f2',
     muted: 'rgba(225, 230, 236, 0.78)',
     accent: '#e5ad49',
+    accentSoft: 'rgba(229, 173, 73, 0.26)',
     accentText: '#11161d',
-    takeawayBg: 'rgba(229, 173, 73, 0.16)',
+    takeawayBg: 'rgba(229, 173, 73, 0.15)',
   },
   parchment: {
-    bg: 'linear-gradient(155deg, #f8f4ea 0%, #eae1cf 100%)',
-    cardBg: 'rgba(255, 255, 255, 0.86)',
+    bg: 'linear-gradient(155deg, #faf6ec 0%, #e9dfc9 100%)',
+    cardBg: 'rgba(255, 255, 255, 0.88)',
     cardBorder: 'rgba(22, 92, 75, 0.22)',
-    text: '#1c2421',
+    text: '#19221f',
     muted: '#4d5b56',
     accent: '#165c4b',
+    accentSoft: 'rgba(22, 92, 75, 0.18)',
     accentText: '#ffffff',
     takeawayBg: 'rgba(22, 92, 75, 0.1)',
   },
   cobalt: {
-    bg: 'linear-gradient(155deg, #0c1f3a 0%, #1b3f70 55%, #0c1a30 100%)',
+    bg: 'linear-gradient(155deg, #0a1b33 0%, #1a3f70 55%, #0a172b 100%)',
     cardBg: 'rgba(255, 255, 255, 0.08)',
     cardBorder: 'rgba(255, 255, 255, 0.2)',
     text: '#f7faff',
-    muted: 'rgba(224, 236, 255, 0.8)',
+    muted: 'rgba(224, 236, 255, 0.82)',
     accent: '#63b3ed',
-    accentText: '#0c1a30',
-    takeawayBg: 'rgba(99, 179, 237, 0.17)',
+    accentSoft: 'rgba(99, 179, 237, 0.28)',
+    accentText: '#0a172b',
+    takeawayBg: 'rgba(99, 179, 237, 0.16)',
   },
 };
 
@@ -69,9 +84,9 @@ export function splitArabicWords(text: string): string[] {
   return (text || '').trim().split(/\s+/).filter(Boolean);
 }
 
-/**
- * Helper to compute dynamic total frames so every word gets enough screen time
- */
+const TRANSITION_1_FRAMES = 18;
+const TRANSITION_2_FRAMES = 16;
+
 export function computeVideoTimeline(
   title: string,
   body: string,
@@ -84,39 +99,191 @@ export function computeVideoTimeline(
   const bodyWords = splitArabicWords(body);
   const takeawayWords = showTakeaway ? splitArabicWords(takeaway) : [];
 
-  const titleFramesPerWord = Math.max(4, Math.round(7 / speedMultiplier));
-  const bodyFramesPerWord = Math.max(4, Math.round(7.5 / speedMultiplier));
-  const takeawayFramesPerWord = Math.max(4, Math.round(7 / speedMultiplier));
+  const titleFpw = Math.max(4, Math.round(6.5 / speedMultiplier));
+  const bodyFpw = Math.max(4, Math.round(7 / speedMultiplier));
+  const takeawayFpw = Math.max(4, Math.round(6.5 / speedMultiplier));
 
-  const titleStart = 12;
-  const titleDuration = Math.max(24, titleWords.length * titleFramesPerWord + 12);
+  const scene1Duration = Math.max(Math.round(fps * 2.5), titleWords.length * titleFpw + 42);
+  const scene2Duration = Math.max(Math.round(fps * 3.5), bodyWords.length * bodyFpw + 48);
+  const hasScene3 = takeawayWords.length > 0;
+  const scene3Duration = hasScene3
+    ? Math.max(Math.round(fps * 2.8), takeawayWords.length * takeawayFpw + 48)
+    : 0;
 
-  const bodyStart = titleStart + titleDuration;
-  const bodyDuration = Math.max(36, bodyWords.length * bodyFramesPerWord + 18);
-
-  const takeawayStart = bodyStart + bodyDuration;
-  const takeawayDuration =
-    takeawayWords.length > 0 ? Math.max(30, takeawayWords.length * takeawayFramesPerWord + 18) : 0;
-
-  const footerStart = takeawayStart + Math.max(0, takeawayDuration - 12);
-  const totalFrames = Math.max(fps * 5, takeawayStart + takeawayDuration + 36);
+  const totalFrames = hasScene3
+    ? scene1Duration + scene2Duration + scene3Duration - TRANSITION_1_FRAMES - TRANSITION_2_FRAMES
+    : scene1Duration + scene2Duration - TRANSITION_1_FRAMES;
 
   return {
     titleWords,
     bodyWords,
     takeawayWords,
-    titleFramesPerWord,
-    bodyFramesPerWord,
-    takeawayFramesPerWord,
-    titleStart,
-    bodyStart,
-    takeawayStart,
-    footerStart,
-    totalFrames,
+    titleFpw,
+    bodyFpw,
+    takeawayFpw,
+    scene1Duration,
+    scene2Duration,
+    scene3Duration,
+    hasScene3,
+    totalFrames: Math.max(fps * 5, totalFrames),
   };
 }
 
-interface WordStreamProps {
+/* ---------- Reusable Animated Subcomponents (small frame subscriptions per Remotion best practices) ---------- */
+
+const AmbientBackdrop: React.FC<{
+  theme: (typeof THEMES)[VideoThemeId];
+  showProgress?: boolean;
+}> = ({ theme, showProgress = true }) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames, width, height } = useVideoConfig();
+
+  const bgScale = interpolate(frame, [0, Math.max(1, durationInFrames)], [1, 1.07], {
+    extrapolateRight: 'clamp',
+  });
+  const orb1X = Math.sin(frame / 32) * 48;
+  const orb1Y = Math.cos(frame / 38) * 36;
+  const orb2X = Math.cos(frame / 36) * 52;
+  const orb2Y = Math.sin(frame / 28) * 42;
+  const borderProg = interpolate(frame, [0, 32], [0, 1], {
+    easing: Easing.out(Easing.cubic),
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const progressPct = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [0, 100], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  const perimeter = 2 * (width + height);
+  const particles = [
+    { x: 0.14, y: 0.2, size: 12, speed: 0.04, phase: 0.2 },
+    { x: 0.86, y: 0.16, size: 16, speed: 0.03, phase: 1.4 },
+    { x: 0.2, y: 0.8, size: 10, speed: 0.05, phase: 2.3 },
+    { x: 0.82, y: 0.74, size: 14, speed: 0.035, phase: 3.6 },
+    { x: 0.5, y: 0.11, size: 9, speed: 0.045, phase: 4.9 },
+  ];
+
+  return (
+    <AbsoluteFill style={{ background: theme.bg, overflow: 'hidden', pointerEvents: 'none' }}>
+      <AbsoluteFill style={{ scale: `${bgScale}` }}>
+        <div
+          style={{
+            position: 'absolute',
+            top: -130,
+            left: -110,
+            width: 540,
+            height: 540,
+            borderRadius: '50%',
+            background: theme.accent,
+            opacity: 0.14,
+            filter: 'blur(82px)',
+            translate: `${orb1X}px ${orb1Y}px`,
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            bottom: -150,
+            right: -100,
+            width: 580,
+            height: 580,
+            borderRadius: '50%',
+            background: theme.accent,
+            opacity: 0.11,
+            filter: 'blur(94px)',
+            translate: `${orb2X}px ${orb2Y}px`,
+          }}
+        />
+        {particles.map((p, idx) => (
+          <div
+            key={idx}
+            style={{
+              position: 'absolute',
+              left: `${p.x * 100}%`,
+              top: `${p.y * 100}%`,
+              width: p.size,
+              height: p.size,
+              borderRadius: '50%',
+              background: theme.accent,
+              opacity: 0.16 + Math.abs(Math.sin(frame * 0.04 + p.phase)) * 0.26,
+              translate: `${Math.cos(frame * p.speed * 0.8 + p.phase) * 18}px ${Math.sin(frame * p.speed + p.phase) * 26}px`,
+            }}
+          />
+        ))}
+      </AbsoluteFill>
+      <svg width={width} height={height} style={{ position: 'absolute', inset: 0, opacity: 0.28 }}>
+        <rect
+          x={26}
+          y={26}
+          width={width - 52}
+          height={height - 52}
+          rx={38}
+          fill="none"
+          stroke={theme.accent}
+          strokeWidth={3}
+          strokeDasharray={perimeter}
+          strokeDashoffset={perimeter * (1 - borderProg)}
+        />
+      </svg>
+      {showProgress && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 44,
+            left: 76,
+            right: 76,
+            height: 6,
+            borderRadius: 999,
+            background: theme.cardBorder,
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            style={{
+              width: `${progressPct}%`,
+              height: '100%',
+              background: theme.accent,
+              borderRadius: 999,
+            }}
+          />
+        </div>
+      )}
+    </AbsoluteFill>
+  );
+};
+
+const AudioWaveform: React.FC<{ accent: string; active: boolean; barCount?: number }> = ({
+  accent,
+  active,
+  barCount = 10,
+}) => {
+  const frame = useCurrentFrame();
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 34 }}>
+      {Array.from({ length: barCount }).map((_, i) => {
+        const wave =
+          Math.abs(Math.sin(frame * 0.26 + i * 0.72)) *
+          Math.abs(Math.cos(frame * 0.12 + i * 0.38));
+        const h = active ? 8 + wave * 26 : 8 + Math.abs(Math.sin(frame * 0.16 + i)) * 12;
+        return (
+          <div
+            key={i}
+            style={{
+              width: 6,
+              height: h,
+              borderRadius: 999,
+              background: accent,
+              opacity: active ? 0.92 : 0.45,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
+const WordStream: React.FC<{
   words: string[];
   startFrame: number;
   framesPerWord: number;
@@ -125,9 +292,7 @@ interface WordStreamProps {
   accentText: string;
   baseColor: string;
   isTitle?: boolean;
-}
-
-const WordStream: React.FC<WordStreamProps> = ({
+}> = ({
   words,
   startFrame,
   framesPerWord,
@@ -141,7 +306,7 @@ const WordStream: React.FC<WordStreamProps> = ({
   const { fps } = useVideoConfig();
 
   return (
-    <span style={{ display: 'inline' }}>
+    <div dir="rtl" lang="ar" style={{ display: 'inline' }}>
       {words.map((word, idx) => {
         const wordStart = startFrame + idx * framesPerWord;
         const wordEnd = wordStart + framesPerWord;
@@ -155,55 +320,45 @@ const WordStream: React.FC<WordStreamProps> = ({
           config:
             preset === 'cinematic'
               ? { damping: 20, stiffness: 130 }
-              : { damping: 13, stiffness: 180 },
+              : { damping: 13, stiffness: 185 },
         });
 
         let opacity = hasAppeared ? interpolate(prog, [0, 1], [0, 1]) : 0;
-        let transform = 'none';
+        let translate = '0px 0px';
+        let scale = '1';
         let filter = 'none';
         let background = 'transparent';
         let color = baseColor;
         let padding = '0 4px';
 
         if (preset === 'karaoke') {
-          opacity = hasAppeared ? 1 : 0.28;
+          opacity = hasAppeared ? 1 : 0.25;
           if (isActive) {
             background = accent;
             color = accentText;
-            transform = `scale(${interpolate(prog, [0, 1], [0.92, 1.06])})`;
+            scale = `${interpolate(prog, [0, 1], [0.92, 1.06])}`;
             padding = '2px 12px';
-          } else if (hasAppeared) {
-            color = baseColor;
           }
         } else if (preset === 'cinematic') {
-          const tx = hasAppeared ? interpolate(prog, [0, 1], [26, 0]) : 26;
+          const tx = hasAppeared ? interpolate(prog, [0, 1], [28, 0]) : 28;
           const blur = hasAppeared ? interpolate(prog, [0, 1], [8, 0]) : 8;
-          transform = `translateX(${tx}px)`;
+          translate = `${tx}px 0px`;
           filter = `blur(${blur}px)`;
-          if (isActive && !isTitle) {
-            color = accent;
-          }
+          if (isActive && !isTitle) color = accent;
         } else if (preset === 'wave') {
           const ty = hasAppeared
             ? interpolate(prog, [0, 1], [28, 0]) + (isActive ? -4 : 0)
             : 28;
-          const sc = hasAppeared
-            ? interpolate(prog, [0, 1], [0.78, isActive ? 1.07 : 1])
-            : 0.78;
-          transform = `translateY(${ty}px) scale(${sc})`;
-          if (isActive) {
-            color = accent;
-          }
+          const sc = hasAppeared ? interpolate(prog, [0, 1], [0.78, isActive ? 1.07 : 1]) : 0.78;
+          translate = `0px ${ty}px`;
+          scale = `${sc}`;
+          if (isActive) color = accent;
         } else {
-          // kinetic pop (default)
           const ty = hasAppeared ? interpolate(prog, [0, 1], [22, 0]) : 22;
-          const sc = hasAppeared
-            ? interpolate(prog, [0, 1], [0.85, isActive ? 1.05 : 1])
-            : 0.85;
-          transform = `translateY(${ty}px) scale(${sc})`;
-          if (isActive) {
-            color = accent;
-          }
+          const sc = hasAppeared ? interpolate(prog, [0, 1], [0.85, isActive ? 1.05 : 1]) : 0.85;
+          translate = `0px ${ty}px`;
+          scale = `${sc}`;
+          if (isActive) color = accent;
         }
 
         return (
@@ -212,14 +367,13 @@ const WordStream: React.FC<WordStreamProps> = ({
               style={{
                 display: 'inline-block',
                 opacity,
-                transform,
+                translate,
+                scale,
                 filter,
                 background,
                 color,
                 padding,
                 borderRadius: 12,
-                transition: 'color 0.1s ease',
-                willChange: 'transform, opacity',
               }}
             >
               {word}
@@ -227,45 +381,447 @@ const WordStream: React.FC<WordStreamProps> = ({
           </React.Fragment>
         );
       })}
-    </span>
-  );
-};
-
-const AudioWaveform: React.FC<{ accent: string; active: boolean; barCount?: number }> = ({
-  accent,
-  active,
-  barCount = 14,
-}) => {
-  const frame = useCurrentFrame();
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        height: 36,
-      }}
-    >
-      {Array.from({ length: barCount }).map((_, i) => {
-        const wave = Math.abs(Math.sin(frame * 0.24 + i * 0.75)) * Math.abs(Math.cos(frame * 0.11 + i * 0.4));
-        const h = active ? 8 + wave * 28 : 8 + Math.abs(Math.sin(frame * 0.15 + i)) * 12;
-        return (
-          <div
-            key={i}
-            style={{
-              width: 6,
-              height: h,
-              borderRadius: 999,
-              background: accent,
-              opacity: active ? 0.9 : 0.45,
-            }}
-          />
-        );
-      })}
     </div>
   );
 };
 
+/* ---------- Scene 1: Intro Hook & Title ---------- */
+const IntroScene: React.FC<{
+  categoryName: string;
+  categoryEmoji: string;
+  titleWords: string[];
+  titleFpw: number;
+  theme: (typeof THEMES)[VideoThemeId];
+  motionPreset: MotionPreset;
+  format: KnowledgeVideoProps['format'];
+  voiceActive: boolean;
+}> = ({
+  categoryName,
+  categoryEmoji,
+  titleWords,
+  titleFpw,
+  theme,
+  motionPreset,
+  format,
+  voiceActive,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const isWide = format === 'wide';
+  const isSquare = format === 'square';
+  const padX = isWide ? 120 : 80;
+
+  const emblemScale = interpolate(frame, [0, 22], [0.5, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.spring({ damping: 14, stiffness: 160 }),
+  });
+
+  const lineWidth = interpolate(frame, [10, 34], [0, 180], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.out(Easing.cubic),
+  });
+
+  const underlineStart = Math.max(18, titleWords.length * titleFpw);
+
+  return (
+    <AbsoluteFill style={{ direction: 'rtl', fontFamily, color: theme.text }}>
+      <AmbientBackdrop theme={theme} showProgress={false} />
+      <AbsoluteFill
+        style={{
+          padding: `84px ${padX}px`,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          textAlign: 'center',
+          gap: isWide ? 28 : 40,
+        }}
+      >
+        <Interactive.Div
+          name="شارة القسم والافتتاحية"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 20,
+            scale: `${emblemScale}`,
+            opacity: interpolate(frame, [0, 14], [0, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+            }),
+          }}
+        >
+          <div
+            style={{
+              width: isWide ? 112 : 132,
+              height: isWide ? 112 : 132,
+              borderRadius: 36,
+              background: theme.cardBg,
+              border: `3px solid ${theme.accent}`,
+              display: 'grid',
+              placeItems: 'center',
+              fontSize: isWide ? 56 : 66,
+            }}
+          >
+            {categoryEmoji}
+          </div>
+          <div
+            style={{
+              padding: '10px 30px',
+              borderRadius: 999,
+              background: theme.accentSoft,
+              border: `2px solid ${theme.accent}`,
+              color: theme.accent,
+              fontSize: isWide ? 30 : 36,
+              fontWeight: 800,
+            }}
+          >
+            <Underline
+              color={theme.accent}
+              strokeWidth={4}
+              progress={interpolate(frame, [10, 28], [0, 1], {
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              })}
+            >
+              {categoryName}
+            </Underline>
+          </div>
+        </Interactive.Div>
+
+        <div
+          style={{
+            width: lineWidth,
+            height: 5,
+            borderRadius: 999,
+            background: theme.accent,
+            opacity: 0.8,
+          }}
+        />
+
+        <Interactive.Div
+          name="عنوان المعلومة (كلمة كلمة)"
+          style={{
+            fontSize: isWide ? 64 : isSquare ? 58 : 72,
+            fontWeight: 900,
+            lineHeight: 1.45,
+            maxWidth: '94%',
+          }}
+        >
+          <Highlight
+            color={theme.accentSoft}
+            progress={interpolate(frame, [underlineStart, underlineStart + 18], [0, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+            })}
+          >
+            <WordStream
+              words={titleWords}
+              startFrame={10}
+              framesPerWord={titleFpw}
+              preset={motionPreset}
+              accent={theme.accent}
+              accentText={theme.accentText}
+              baseColor={theme.text}
+              isTitle
+            />
+          </Highlight>
+        </Interactive.Div>
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 16,
+            marginTop: 12,
+            opacity: interpolate(frame, [14, 30], [0, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+            }),
+          }}
+        >
+          <AudioWaveform accent={theme.accent} active={voiceActive} barCount={10} />
+          <span style={{ fontSize: 28, fontWeight: 800, color: theme.accent }}>📖 زاد اليوم</span>
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+/* ---------- Scene 2: Main Knowledge Body ---------- */
+const BodyScene: React.FC<{
+  categoryName: string;
+  categoryEmoji: string;
+  title: string;
+  bodyWords: string[];
+  bodyFpw: number;
+  source: string;
+  showSource: boolean;
+  hasScene3: boolean;
+  theme: (typeof THEMES)[VideoThemeId];
+  motionPreset: MotionPreset;
+  format: KnowledgeVideoProps['format'];
+  voiceActive: boolean;
+}> = ({
+  categoryName,
+  categoryEmoji,
+  title,
+  bodyWords,
+  bodyFpw,
+  source,
+  showSource,
+  hasScene3,
+  theme,
+  motionPreset,
+  format,
+  voiceActive,
+}) => {
+  const frame = useCurrentFrame();
+  const isWide = format === 'wide';
+  const isSquare = format === 'square';
+  const padX = isWide ? 114 : 76;
+  const padY = isWide ? 68 : isSquare ? 74 : 112;
+
+  const cardScale = interpolate(frame, [0, 18], [0.94, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.spring({ damping: 18, stiffness: 140 }),
+  });
+
+  return (
+    <AbsoluteFill style={{ direction: 'rtl', fontFamily, color: theme.text }}>
+      <AmbientBackdrop theme={theme} />
+      <AbsoluteFill
+        style={{
+          padding: `${padY}px ${padX}px`,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Header Bar */}
+        <Interactive.Div
+          name="شريط القسم والموجة"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            opacity: interpolate(frame, [0, 12], [0, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+            }),
+          }}
+        >
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 12,
+              padding: '10px 24px',
+              borderRadius: 999,
+              background: theme.cardBg,
+              border: `2px solid ${theme.cardBorder}`,
+              fontSize: isWide ? 26 : 30,
+              fontWeight: 800,
+            }}
+          >
+            <span>{categoryEmoji}</span>
+            <span>{categoryName}</span>
+          </div>
+          <AudioWaveform accent={theme.accent} active={voiceActive} barCount={isWide ? 14 : 10} />
+        </Interactive.Div>
+
+        {/* Knowledge Card */}
+        <Interactive.Div
+          name="بطاقة المعلومة (كلمة كلمة)"
+          style={{
+            background: theme.cardBg,
+            border: `2px solid ${theme.cardBorder}`,
+            borderRadius: 36,
+            padding: isWide ? '38px 46px' : '48px 46px',
+            scale: `${cardScale}`,
+            opacity: interpolate(frame, [0, 14], [0, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+            }),
+          }}
+        >
+          <div
+            style={{
+              fontSize: isWide ? 28 : 32,
+              fontWeight: 800,
+              color: theme.accent,
+              marginBottom: 20,
+            }}
+          >
+            {title}
+          </div>
+          <div
+            style={{
+              fontSize: isWide ? 36 : isSquare ? 36 : 45,
+              fontWeight: 700,
+              lineHeight: 1.85,
+              color: theme.text,
+            }}
+          >
+            <WordStream
+              words={bodyWords}
+              startFrame={8}
+              framesPerWord={bodyFpw}
+              preset={motionPreset}
+              accent={theme.accent}
+              accentText={theme.accentText}
+              baseColor={theme.text}
+            />
+          </div>
+        </Interactive.Div>
+
+        {/* Footer */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: isWide ? 24 : 26,
+            color: theme.muted,
+          }}
+        >
+          <span>{!hasScene3 && showSource && source ? `📌 ${source}` : '📖 زاد اليوم — معلومة كل يوم'}</span>
+          <span style={{ color: theme.accent, fontWeight: 800 }}>#زاد_اليوم</span>
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+/* ---------- Scene 3: Takeaway & Outro ---------- */
+const TakeawayScene: React.FC<{
+  takeawayWords: string[];
+  takeawayFpw: number;
+  source: string;
+  showSource: boolean;
+  theme: (typeof THEMES)[VideoThemeId];
+  motionPreset: MotionPreset;
+  format: KnowledgeVideoProps['format'];
+  voiceActive: boolean;
+}> = ({
+  takeawayWords,
+  takeawayFpw,
+  source,
+  showSource,
+  theme,
+  motionPreset,
+  format,
+  voiceActive,
+}) => {
+  const frame = useCurrentFrame();
+  const isWide = format === 'wide';
+  const isSquare = format === 'square';
+  const padX = isWide ? 116 : 80;
+
+  return (
+    <AbsoluteFill style={{ direction: 'rtl', fontFamily, color: theme.text }}>
+      <AmbientBackdrop theme={theme} />
+      <AbsoluteFill
+        style={{
+          padding: `90px ${padX}px`,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <AudioWaveform accent={theme.accent} active={voiceActive} barCount={12} />
+        </div>
+
+        <Interactive.Div
+          name="الخلاصة وتطبيق اليوم"
+          style={{
+            width: '100%',
+            background: theme.takeawayBg,
+            border: `2px solid ${theme.accent}`,
+            borderRadius: 36,
+            padding: isWide ? '40px 48px' : '50px 44px',
+            scale: `${interpolate(frame, [0, 18], [0.92, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+              easing: Easing.spring({ damping: 16, stiffness: 150 }),
+            })}`,
+          }}
+        >
+          <div
+            style={{
+              display: 'inline-block',
+              fontSize: isWide ? 34 : 40,
+              fontWeight: 900,
+              color: theme.accent,
+              marginBottom: 26,
+            }}
+          >
+            <Highlight
+              color={theme.accentSoft}
+              progress={interpolate(frame, [6, 24], [0, 1], {
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              })}
+            >
+              ✨ تطبيق اليوم
+            </Highlight>
+          </div>
+
+          <div
+            style={{
+              fontSize: isWide ? 38 : isSquare ? 38 : 48,
+              fontWeight: 800,
+              lineHeight: 1.75,
+              color: theme.text,
+            }}
+          >
+            <WordStream
+              words={takeawayWords}
+              startFrame={10}
+              framesPerWord={takeawayFpw}
+              preset={motionPreset}
+              accent={theme.accent}
+              accentText={theme.accentText}
+              baseColor={theme.text}
+            />
+          </div>
+        </Interactive.Div>
+
+        <Interactive.Div
+          name="المصدر والخاتمة"
+          style={{
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 10,
+            opacity: interpolate(frame, [14, 30], [0, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+            }),
+          }}
+        >
+          {showSource && source && (
+            <div style={{ fontSize: isWide ? 24 : 28, color: theme.muted }}>
+              📌 المصدر: {source}
+            </div>
+          )}
+          <div style={{ fontSize: isWide ? 30 : 34, fontWeight: 900, color: theme.accent }}>
+            📖 زاد اليوم • #زاد_اليوم
+          </div>
+        </Interactive.Div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+/* ---------- Main Multi-Scene Composition with TransitionSeries ---------- */
 export const KnowledgeVideo: React.FC<KnowledgeVideoProps> = ({
   categoryName,
   categoryEmoji,
@@ -280,353 +836,67 @@ export const KnowledgeVideo: React.FC<KnowledgeVideoProps> = ({
   format,
   voiceActive,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, durationInFrames, width, height } = useVideoConfig();
+  const { fps } = useVideoConfig();
   const theme = THEMES[themeId] || THEMES.emerald;
-
-  const timeline = computeVideoTimeline(title, body, takeaway, showTakeaway, fps, 1);
-
-  const isWide = format === 'wide';
-  const isSquare = format === 'square';
-  const padX = isWide ? 116 : 78;
-  const padY = isWide ? 66 : isSquare ? 74 : 110;
-
-  // Ken Burns slow drift on background
-  const bgScale = interpolate(frame, [0, durationInFrames], [1, 1.07], {
-    extrapolateRight: 'clamp',
-  });
-  const orb1X = Math.sin(frame / 35) * 45;
-  const orb1Y = Math.cos(frame / 42) * 35;
-  const orb2X = Math.cos(frame / 38) * 55;
-  const orb2Y = Math.sin(frame / 30) * 40;
-
-  // Animated border frame draw
-  const borderProgress = interpolate(frame, [0, 35], [0, 1], {
-    easing: Easing.out(Easing.cubic),
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-
-  const badgeSpring = spring({ frame, fps, config: { damping: 14, stiffness: 130 } });
-  const cardSpring = spring({
-    frame: Math.max(0, frame - (timeline.bodyStart - 8)),
-    fps,
-    config: { damping: 16, stiffness: 120 },
-  });
-  const takeawaySpring = spring({
-    frame: Math.max(0, frame - (timeline.takeawayStart - 6)),
-    fps,
-    config: { damping: 15, stiffness: 130 },
-  });
-  const footerOpacity = interpolate(frame, [timeline.footerStart, timeline.footerStart + 18], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-
-  const progressPct = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [0, 100], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-
-  // Floating particles
-  const particles = [
-    { x: 0.14, y: 0.22, size: 12, speed: 0.04, phase: 0.2 },
-    { x: 0.86, y: 0.18, size: 16, speed: 0.03, phase: 1.4 },
-    { x: 0.22, y: 0.78, size: 10, speed: 0.05, phase: 2.3 },
-    { x: 0.82, y: 0.72, size: 14, speed: 0.035, phase: 3.6 },
-    { x: 0.52, y: 0.12, size: 9, speed: 0.045, phase: 4.9 },
-    { x: 0.45, y: 0.88, size: 11, speed: 0.038, phase: 5.7 },
-  ];
-
-  const perimeter = 2 * (width + height);
+  const tl = computeVideoTimeline(title, body, takeaway, showTakeaway, fps, 1);
 
   return (
-    <AbsoluteFill
-      style={{
-        direction: 'rtl',
-        fontFamily: "'Segoe UI', 'Tahoma', 'Geeza Pro', 'Noto Naskh Arabic', system-ui, sans-serif",
-        background: theme.bg,
-        color: theme.text,
-        overflow: 'hidden',
-      }}
-    >
-      {/* Layer 1: Dynamic Animated Background & Particles */}
-      <Sequence name="الخلفية المتحركة والجزيئات" from={0}>
-        <AbsoluteFill style={{ pointerEvents: 'none', transform: `scale(${bgScale})` }}>
-          <div
-            style={{
-              position: 'absolute',
-              top: -120 + orb1Y,
-              left: -100 + orb1X,
-              width: 520,
-              height: 520,
-              borderRadius: '50%',
-              background: theme.accent,
-              opacity: 0.13,
-              filter: 'blur(78px)',
-            }}
+    <TransitionSeries>
+      <TransitionSeries.Sequence name="المشهد ١: الافتتاحية والعنوان" durationInFrames={tl.scene1Duration}>
+        <IntroScene
+          categoryName={categoryName}
+          categoryEmoji={categoryEmoji}
+          titleWords={tl.titleWords}
+          titleFpw={tl.titleFpw}
+          theme={theme}
+          motionPreset={motionPreset}
+          format={format}
+          voiceActive={voiceActive}
+        />
+      </TransitionSeries.Sequence>
+
+      <TransitionSeries.Transition
+        presentation={slide({ direction: 'from-left' })}
+        timing={springTiming({ config: { damping: 180 }, durationInFrames: TRANSITION_1_FRAMES })}
+      />
+
+      <TransitionSeries.Sequence name="المشهد ٢: المعلومة الأساسية" durationInFrames={tl.scene2Duration}>
+        <BodyScene
+          categoryName={categoryName}
+          categoryEmoji={categoryEmoji}
+          title={title}
+          bodyWords={tl.bodyWords}
+          bodyFpw={tl.bodyFpw}
+          source={source}
+          showSource={showSource}
+          hasScene3={tl.hasScene3}
+          theme={theme}
+          motionPreset={motionPreset}
+          format={format}
+          voiceActive={voiceActive}
+        />
+      </TransitionSeries.Sequence>
+
+      {tl.hasScene3 && (
+        <>
+          <TransitionSeries.Transition
+            presentation={fade()}
+            timing={linearTiming({ durationInFrames: TRANSITION_2_FRAMES })}
           />
-          <div
-            style={{
-              position: 'absolute',
-              bottom: -140 + orb2Y,
-              right: -90 + orb2X,
-              width: 560,
-              height: 560,
-              borderRadius: '50%',
-              background: theme.accent,
-              opacity: 0.1,
-              filter: 'blur(92px)',
-            }}
-          />
-          {/* Floating ambient bokeh dots */}
-          {particles.map((p, idx) => {
-            const dy = Math.sin(frame * p.speed + p.phase) * 26;
-            const dx = Math.cos(frame * p.speed * 0.8 + p.phase) * 18;
-            const pOp = 0.15 + Math.abs(Math.sin(frame * 0.04 + p.phase)) * 0.25;
-            return (
-              <div
-                key={idx}
-                style={{
-                  position: 'absolute',
-                  left: `${p.x * 100}%`,
-                  top: `${p.y * 100}%`,
-                  width: p.size,
-                  height: p.size,
-                  borderRadius: '50%',
-                  background: theme.accent,
-                  opacity: pOp,
-                  transform: `translate(${dx}px, ${dy}px)`,
-                }}
-              />
-            );
-          })}
-          {/* Animated SVG Decorative Frame */}
-          <svg
-            width={width}
-            height={height}
-            style={{ position: 'absolute', inset: 0, opacity: 0.28 }}
-          >
-            <rect
-              x={26}
-              y={26}
-              width={width - 52}
-              height={height - 52}
-              rx={36}
-              fill="none"
-              stroke={theme.accent}
-              strokeWidth={3}
-              strokeDasharray={perimeter}
-              strokeDashoffset={perimeter * (1 - borderProgress)}
+          <TransitionSeries.Sequence name="المشهد ٣: تطبيق اليوم والخاتمة" durationInFrames={tl.scene3Duration}>
+            <TakeawayScene
+              takeawayWords={tl.takeawayWords}
+              takeawayFpw={tl.takeawayFpw}
+              source={source}
+              showSource={showSource}
+              theme={theme}
+              motionPreset={motionPreset}
+              format={format}
+              voiceActive={voiceActive}
             />
-          </svg>
-          {/* Top Progress Bar */}
-          <div
-            style={{
-              position: 'absolute',
-              top: 44,
-              left: padX,
-              right: padX,
-              height: 6,
-              borderRadius: 999,
-              background: theme.cardBorder,
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                width: `${progressPct}%`,
-                height: '100%',
-                background: theme.accent,
-                borderRadius: 999,
-              }}
-            />
-          </div>
-        </AbsoluteFill>
-      </Sequence>
-
-      {/* Main Content Layout */}
-      <AbsoluteFill
-        style={{
-          padding: `${padY}px ${padX}px`,
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-        }}
-      >
-        {/* Layer 2: Category Badge & Waveform */}
-        <Sequence name="شارة القسم وموجة الصوت" from={0} layout="none">
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              opacity: badgeSpring,
-              transform: `translateY(${interpolate(badgeSpring, [0, 1], [-24, 0])}px)`,
-            }}
-          >
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 14,
-                padding: '13px 26px',
-                borderRadius: 999,
-                background: theme.cardBg,
-                border: `2px solid ${theme.cardBorder}`,
-                fontSize: isWide ? 28 : 33,
-                fontWeight: 800,
-              }}
-            >
-              <span>{categoryEmoji}</span>
-              <span>{categoryName}</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-              <AudioWaveform accent={theme.accent} active={voiceActive} barCount={isWide ? 14 : 10} />
-              <div
-                style={{
-                  fontSize: isWide ? 26 : 29,
-                  fontWeight: 800,
-                  color: theme.accent,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-              >
-                <span>📖</span>
-                <span>زاد اليوم</span>
-              </div>
-            </div>
-          </div>
-        </Sequence>
-
-        {/* Center Content */}
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: isWide ? 24 : 34,
-            marginTop: 'auto',
-            marginBottom: 'auto',
-          }}
-        >
-          {/* Layer 3: Title Word-by-Word */}
-          <Sequence name="العنوان (كلمة كلمة)" from={timeline.titleStart} layout="none">
-            <h1
-              style={{
-                margin: 0,
-                fontSize: isWide ? 54 : isSquare ? 50 : 62,
-                fontWeight: 900,
-                lineHeight: 1.4,
-                color: theme.text,
-              }}
-            >
-              <WordStream
-                words={timeline.titleWords}
-                startFrame={timeline.titleStart}
-                framesPerWord={timeline.titleFramesPerWord}
-                preset={motionPreset}
-                accent={theme.accent}
-                accentText={theme.accentText}
-                baseColor={theme.text}
-                isTitle
-              />
-            </h1>
-          </Sequence>
-
-          {/* Layer 4: Body Word-by-Word */}
-          <Sequence name="نص المعلومة (كلمة كلمة)" from={Math.max(0, timeline.bodyStart - 6)} layout="none">
-            <div
-              style={{
-                background: theme.cardBg,
-                border: `2px solid ${theme.cardBorder}`,
-                borderRadius: 34,
-                padding: isWide ? '30px 40px' : '38px 42px',
-                fontSize: isWide ? 32 : isSquare ? 32 : 40,
-                lineHeight: 1.85,
-                color: theme.text,
-                opacity: cardSpring,
-                transform: `scale(${interpolate(cardSpring, [0, 1], [0.95, 1])})`,
-              }}
-            >
-              <WordStream
-                words={timeline.bodyWords}
-                startFrame={timeline.bodyStart}
-                framesPerWord={timeline.bodyFramesPerWord}
-                preset={motionPreset}
-                accent={theme.accent}
-                accentText={theme.accentText}
-                baseColor={theme.text}
-              />
-            </div>
-          </Sequence>
-
-          {/* Layer 5: Practical Takeaway Word-by-Word */}
-          {showTakeaway && timeline.takeawayWords.length > 0 && (
-            <Sequence name="الخلاصة العملية (كلمة كلمة)" from={Math.max(0, timeline.takeawayStart - 6)} layout="none">
-              <div
-                style={{
-                  background: theme.takeawayBg,
-                  borderRight: `8px solid ${theme.accent}`,
-                  borderRadius: 24,
-                  padding: isWide ? '22px 30px' : '28px 34px',
-                  opacity: takeawaySpring,
-                  transform: `translateY(${interpolate(takeawaySpring, [0, 1], [24, 0])}px)`,
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: isWide ? 24 : 28,
-                    fontWeight: 800,
-                    color: theme.accent,
-                    marginBottom: 8,
-                  }}
-                >
-                  ✨ تطبيق اليوم
-                </div>
-                <div
-                  style={{
-                    fontSize: isWide ? 27 : 33,
-                    lineHeight: 1.65,
-                    color: theme.text,
-                  }}
-                >
-                  <WordStream
-                    words={timeline.takeawayWords}
-                    startFrame={timeline.takeawayStart}
-                    framesPerWord={timeline.takeawayFramesPerWord}
-                    preset={motionPreset}
-                    accent={theme.accent}
-                    accentText={theme.accentText}
-                    baseColor={theme.text}
-                  />
-                </div>
-              </div>
-            </Sequence>
-          )}
-        </div>
-
-        {/* Layer 6: Source & Footer */}
-        {showSource && (
-          <Sequence name="المصدر والتوقيع" from={timeline.footerStart} layout="none">
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                borderTop: `2px solid ${theme.cardBorder}`,
-                paddingTop: 22,
-                fontSize: isWide ? 24 : 28,
-                color: theme.muted,
-                opacity: footerOpacity,
-              }}
-            >
-              <span>{source ? `📌 المصدر: ${source}` : '📌 معلومة يومية من زاد اليوم'}</span>
-              <span style={{ color: theme.accent, fontWeight: 800 }}>#زاد_اليوم</span>
-            </div>
-          </Sequence>
-        )}
-      </AbsoluteFill>
-    </AbsoluteFill>
+          </TransitionSeries.Sequence>
+        </>
+      )}
+    </TransitionSeries>
   );
 };
