@@ -40,6 +40,20 @@ export const DEFAULT_CATEGORIES: Category[] = [
 export function createSeedNotes(): KnowledgeNote[] {
   return [
     {
+      id: 'work-elec-panels-1',
+      categoryId: 'work',
+      title: 'اشتراطات تركيب وتوزيع اللوحات الكهربية داخل غرف الكهرباء',
+      body: 'عند توزيع وتركيب اللوحات الكهربية داخل غرف الكهرباء يجب الالتزام بمسافات الخلوص التالية:\n• في حالة تركيب اللوحات على حائط واحد (صف واحد مقابل حائط فارغ): أقل مسافة خلوص أمام اللوحات 100 سم (MIN. 100 cm).\n• في حالة تركيب اللوحات على حائطين متقابلين (صفان متقابلان): أقل مسافة خلوص بين صفي اللوحات 120 سم (MIN. 120 cm).\n• المسافة الفاصلة بين كل لوحة والأخرى (خلوص جانبي للتهوية والكابلات): 20 سم.',
+      takeaway: 'راجع أبعاد غرفة الكهرباء قبل اعتماد الشوب دروينج: 100 سم لصف واحد، 120 سم لصفين متقابلين، و20 سم بين اللوحات.',
+      source: 'م. أحمد ماهر (#ahmed_maher_elec) — https://www.facebook.com/share/r/1DD2isHRzh/',
+      isUserAdded: true,
+      favorite: false,
+      reviewCount: 0,
+      intervalDays: 1,
+      nextReviewDate: todayStr(0),
+      createdAt: todayStr(0),
+    },
+    {
       id: 'seed-work-1',
       categoryId: 'work',
       title: 'قاعدة الـ 80/20 (مبدأ باريتو) في الإنتاجية',
@@ -311,6 +325,14 @@ export function loadState(): AppState {
       }
       parsed.stats.reviewedTodayDate = today;
       parsed.stats.reviewedTodayCount = 0;
+    }
+    // Auto-merge any newly added notes from updates that aren't in localStorage yet
+    const existingIds = new Set(parsed.notes.map((n) => n.id));
+    const newlyAdded = createSeedNotes().filter(
+      (n) => n.id.startsWith('work-elec-') && !existingIds.has(n.id)
+    );
+    if (newlyAdded.length > 0) {
+      parsed.notes = [...newlyAdded, ...parsed.notes];
     }
     return parsed;
   } catch {
