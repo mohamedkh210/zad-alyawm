@@ -40,6 +40,20 @@ export const DEFAULT_CATEGORIES: Category[] = [
 export function createSeedNotes(): KnowledgeNote[] {
   return [
     {
+      id: 'work-elec-3phase-1',
+      categoryId: 'work',
+      title: 'ليه بنشتغل بـ 3 فاز (Three Phase) ومش 2 أو 4 فاز؟',
+      body: 'كثير يظن إن السبب هو ثبات القدرة فقط، لكن القدرة بتكون ثابتة فعلاً في نظام الفازتين (2-Phase بزاوية 90°) لأن كل فازة بتعوّض التانية!\nالمشكلة في الفازتين هي سلك الرجوع (النيوترال): حتى مع اتزان الأحمال لا يتلاشى تيار الرجوع، فنحتاج سلك رجوع مشترك (أو 4 أسلاك).\nأما في الـ 3 فاز (بزاوية 120°)، فعند اتزان الأحمال يكون مجموع التيارات اللحظية في أي لحظة = صفر (Σi = 0 A)، مثلاً:\n• R = +10 A ، Y = -5 A ، B = -5 A ← المجموع 0 A\n• R = +9.4 A ، Y = -1.8 A ، B = -7.6 A ← المجموع 0 A\nلذلك تعمل كل فازة كمسار رجوع للأخريين وننقل الكهرباء بـ 3 أسلاك فقط (R, Y, B) بدون نيوترال — وهو أقل عدد فازات يحقق قدرة ثابتة وأقل تكلفة أسلاك مقارنة بـ 4 فاز أو أكثر.',
+      takeaway: 'الـ 3 فاز هو أقل نظام يحقق معاً: قدرة لحظية ثابتة + Σi = 0 A (نقل بـ 3 أسلاك فقط بدون نيوترال وبأقل تكلفة).',
+      source: 'م. محمد طارق — فضفضة هندسية | ٥ (#مهندس_محمد_طارق) — https://www.facebook.com/share/r/1AD4sJJ97u/',
+      isUserAdded: true,
+      favorite: false,
+      reviewCount: 0,
+      intervalDays: 1,
+      nextReviewDate: todayStr(0),
+      createdAt: todayStr(0),
+    },
+    {
       id: 'work-elec-to-1',
       categoryId: 'work',
       title: 'اختصار مكتب فني (1/10): SD — Shop Drawing',
